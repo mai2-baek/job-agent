@@ -1,0 +1,25 @@
+【LangChain核心概念与入门指南】
+
+Q: LangChain是什么？为什么要用它？
+A: LangChain是一个专为LLM应用开发设计的Python框架，核心价值是将LLM调用、数据检索、工具调用、记忆管理等能力标准化、组件化，让开发者可以像搭积木一样构建复杂的AI应用。不用LangChain也能调用LLM，但你需要自己处理提示词模板、输出解析、错误重试、流式输出等大量重复工作。LangChain把这些最佳实践封装好了，大大降低开发成本。
+
+Q: LangChain的核心组件有哪些？
+A: LangChain的核心组件分六类：1）Model（模型）：封装各种LLM的调用接口，如ChatOpenAI、ChatTongyi，统一了不同厂商API的差异；2）Prompt（提示词）：PromptTemplate、ChatPromptTemplate，管理和复用提示词；3）Chain（链）：将多个组件串联，LCEL（|管道符）是现代写法；4）Retriever（检索器）：从向量库等数据源检索相关文档；5）Memory（记忆）：管理对话历史；6）Agent（智能体）：让LLM自主决策调用哪些工具。
+
+Q: LCEL是什么？怎么理解管道符的写法？
+A: LCEL（LangChain Expression Language）是LangChain的现代组件连接方式，用竖线|将组件串联，数据从左向右流动，前一个组件的输出自动作为后一个的输入。例如：chain = prompt | model | StrOutputParser()，执行chain.invoke({"input":"你好"})时，数据流是：字典传入prompt模板生成完整提示词 → 传给model生成AIMessage → 传给StrOutputParser提取纯文本字符串。LCEL的优势是天然支持流式输出（.stream()）和批量处理（.batch()）。
+
+Q: ChatPromptTemplate和PromptTemplate有什么区别？
+A: PromptTemplate用于单轮文本补全模型，只有一个模板字符串。ChatPromptTemplate用于对话模型，支持多角色消息：system（系统指令，设定AI的角色和行为规范）、human（用户消息）、ai（AI历史回复）、MessagesPlaceholder（动态插入消息列表，常用于插入对话历史）。实际项目中几乎都用ChatPromptTemplate，因为主流模型都是对话模型。示例：ChatPromptTemplate.from_messages([("system","你是助手"),("human","{input}")])。
+
+Q: StrOutputParser的作用是什么？还有哪些OutputParser？
+A: LLM调用返回的是AIMessage对象，StrOutputParser负责从中提取纯文本字符串，是最常用的解析器。其他常用解析器：1）JsonOutputParser：将LLM输出解析为Python字典，需要在Prompt中要求模型输出JSON格式；2）PydanticOutputParser：将输出解析为Pydantic模型实例，自动做类型验证；3）CommaSeparatedListOutputParser：解析逗号分隔的列表。with_structured_output()是更现代的结构化输出方式，直接传入Pydantic类即可。
+
+Q: LangChain的包结构是什么？安装时要注意什么？
+A: LangChain拆分成了多个包：langchain-core（核心抽象，必装）、langchain（主包，含Chain、Agent等）、langchain-community（第三方集成，如ChromaDB、各种LLM）、langchain-openai（OpenAI专用）、langchain-chroma（Chroma向量库专用）。常见错误：只pip install langchain但忘记装langchain-community或具体的模型包，导致import报错。建议按需安装，requirements.txt中写清楚每个包的用途。
+
+Q: RunnablePassthrough和RunnableLambda是什么？
+A: 这两个是LCEL中的辅助组件。RunnablePassthrough：直接透传输入，不做任何处理，常用于在链中保留原始输入。例如{"input": RunnablePassthrough(), "context": retriever}，input字段原样保留，context字段经过retriever处理。RunnableLambda：将普通Python函数包装成可以放入LCEL链的Runnable组件，适合做数据格式转换。例如RunnableLambda(lambda x: x["input"])从字典中提取特定字段。
+
+Q: LangChain怎么实现流式输出？
+A: 流式输出有三个关键点：1）模型初始化时加streaming=True（部分模型需要）；2）用.stream()方法代替.invoke()，返回一个生成器，每次yield一个token；3）消费生成器时逐token处理。在Streamlit中：st.write_stream()可以直接接收生成器，自动实现打字机效果。注意：整条Chain都需要支持流式，如果中间有不支持流式的组件会退化为非流式。StrOutputParser支持流式，大部分内置组件都支持。

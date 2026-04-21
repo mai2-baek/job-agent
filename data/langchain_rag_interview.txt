@@ -1,0 +1,31 @@
+【LangChain与RAG技术面试题】
+
+Q: 什么是RAG？它解决了什么问题？
+A: RAG（Retrieval-Augmented Generation，检索增强生成）是一种将向量检索与大语言模型结合的技术方案。它解决了两个核心问题：第一，LLM的知识截止日期问题，RAG可以实时检索最新文档；第二，LLM的幻觉问题，RAG要求模型基于检索到的真实文档回答，减少凭空捏造。典型流程是：用户提问 → 向量检索相关文档 → 将文档拼入Prompt → LLM生成回答。
+
+Q: 向量数据库是什么？ChromaDB有哪些特点？
+A: 向量数据库专门用于存储和检索高维向量（Embedding），支持相似度搜索。ChromaDB是一个开源的本地向量数据库，特点包括：1）支持本地持久化存储，无需部署服务；2）与LangChain深度集成，API简单；3）支持按collection管理数据；4）支持元数据过滤；5）适合中小型项目快速落地。生产环境通常选择Pinecone、Milvus、Weaviate等。
+
+Q: 什么是Embedding（向量嵌入）？
+A: Embedding是将文本转换为固定维度的浮点数向量的过程，语义相近的文本在向量空间中距离更近。例如"苹果手机"和"iPhone"的向量距离会比"苹果手机"和"香蕉"更近。RAG系统中，文档入库时用Embedding模型将文本转为向量存储，检索时将用户提问也转为向量，计算余弦相似度找到最相关的文档片段。
+
+Q: 文本分割（Text Splitting）为什么重要？参数怎么设置？
+A: 文本分割是RAG质量的关键环节。如果chunk太大，检索到的文档包含太多无关内容，干扰模型回答；如果太小，单个chunk缺乏上下文，导致语义不完整。常用RecursiveCharacterTextSplitter，核心参数：chunk_size控制每段最大字符数（中文建议200-500），chunk_overlap控制相邻段的重叠字符数（建议chunk_size的10%-20%），overlapping的目的是避免关键信息被切断在两段之间。
+
+Q: 什么是LangChain的Chain？有哪些常用类型？
+A: Chain是LangChain中将多个组件串联起来完成任务的核心概念。常用类型：1）LLMChain：最基础的链，Prompt模板 + LLM + 输出解析器；2）RetrievalQAChain：RAG专用链，自动检索文档并回答；3）ConversationalRetrievalChain：带对话历史的RAG链；4）SequentialChain：多步串联，上一个链的输出作为下一个的输入。LangChain Expression Language（LCEL）是现代写法，用管道符（|）连接各组件，支持流式输出和异步。
+
+Q: 什么是ReAct Agent？它的工作原理是什么？
+A: ReAct（Reasoning + Acting）是一种Agent框架，让LLM交替进行推理（Thought）和行动（Action）直到完成任务。工作循环：1）LLM分析用户问题，输出Thought（我需要做什么）；2）选择并调用一个Tool（Action）；3）获得Tool返回结果（Observation）；4）继续Thought，判断是否还需要调用其他工具；5）直到得出最终答案（Final Answer）。相比单次调用LLM，ReAct Agent能处理需要多步骤、多工具协作的复杂任务。
+
+Q: LangChain的Tool是什么？怎么自定义Tool？
+A: Tool是Agent可以调用的外部能力封装。自定义Tool有两种方式：1）使用@tool装饰器，函数名和docstring会被LLM用于判断何时调用该工具，所以docstring要写清楚工具的用途和输入格式；2）继承BaseTool类，实现_run方法。Tool的关键要素：name（工具名）、description（功能描述，LLM依赖这个决策）、args_schema（输入参数的Pydantic模型）。
+
+Q: 流式输出（Streaming）怎么实现？
+A: LangChain支持通过.stream()方法实现流式输出，每生成一个token就立即返回，而不是等全部生成完再返回。在Streamlit中配合write_stream()可以实现打字机效果。关键点：1）模型初始化时streaming=True；2）使用chain.stream()而非chain.invoke()；3）Streamlit用st.write_stream()接收generator。流式输出对用户体验很重要，避免长时间等待白屏。
+
+Q: 对话历史（Memory）怎么管理？
+A: LangChain提供多种Memory方案：1）ConversationBufferMemory：保存完整历史，简单但token消耗大；2）ConversationBufferWindowMemory：只保留最近K轮；3）ConversationSummaryMemory：用LLM压缩历史为摘要。持久化方案：RunnableWithMessageHistory可以配合自定义的ChatMessageHistory实现历史存储到文件、数据库等。session_id用于区分不同用户的会话。
+
+Q: 项目中如何处理文档去重？
+A: 常用MD5哈希去重。对文件内容计算MD5值，存储已处理文件的MD5到本地文件或数据库，每次入库前先检查MD5是否已存在，存在则跳过。这样即使同一文件被多次上传也不会重复入库，避免向量库数据冗余导致检索结果重复。对文件做MD5（基于文件内容）比对文件名更可靠，因为文件名可能相同但内容不同。

@@ -1,0 +1,6 @@
+# 模型配置
+chat_model_name: "qwen-plus"
+embedding_model_name: "text-embedding-v3"
+
+# 对话历史存储路径
+history_dir: "chat_history"

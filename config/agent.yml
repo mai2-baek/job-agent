@@ -1,0 +1,4 @@
+# Agent 配置
+max_iterations: 5
+handle_parsing_errors: true
+verbose: true

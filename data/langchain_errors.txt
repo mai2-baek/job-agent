@@ -1,0 +1,45 @@
+【LangChain常见报错与解决方案】
+
+错误：ImportError: Could not import dashscope python package
+原因：使用通义千问模型（ChatTongyi）但没有安装dashscope包。
+解决：pip install dashscope --upgrade。如果使用conda环境，先激活环境再安装。安装后重启Python进程。
+
+错误：openai.AuthenticationError: Incorrect API key
+原因：API Key未设置或设置错误。
+解决：检查环境变量OPENAI_API_KEY是否正确设置。代码中确认os.environ.get("OPENAI_API_KEY")能取到值。不要把API Key直接写在代码里，用.env文件配合python-dotenv加载。通义千问对应的环境变量是DASHSCOPE_API_KEY。
+
+错误：chromadb.errors.InvalidCollectionException: Collection not found
+原因：指定的collection_name在向量库中不存在，或persist_directory路径不对。
+解决：确认persist_directory路径正确且已创建（用os.makedirs确保目录存在）。首次运行时collection会自动创建，如果删除了chroma_db文件夹需要重新入库。collection_name拼写要保持一致。
+
+错误：ValueError: Missing some input keys: {'context'}
+原因：LCEL链的输入字典缺少prompt模板需要的变量。
+解决：检查prompt模板中用{}占位的变量名，确保chain.invoke()传入的字典包含所有这些键。常见于RAG链忘记传context字段，或对话链忘记传history字段。
+
+错误：langchain_core.exceptions.OutputParserException: Could not parse LLM output
+原因：LLM输出的格式不符合OutputParser的预期，常见于JsonOutputParser但LLM输出了非JSON内容。
+解决：在prompt中明确要求输出格式，例如"请只输出JSON，不要有其他文字"。AgentExecutor加handle_parsing_errors=True可以自动重试。检查模型temperature，太高会导致输出格式不稳定。
+
+错误：RecursionError 或 Agent达到max_iterations限制
+原因：Agent陷入循环，反复调用工具但无法得出最终答案。
+解决：检查工具的description是否清晰，工具返回值是否足够明确。适当降低max_iterations值（设为5-10）。在工具返回值中加入明确的结束信号。检查prompt中的system指令是否有引导Agent无限搜索的表述。
+
+错误：AttributeError: 'str' object has no attribute 'page_content'
+原因：retriever返回的是Document对象列表，但代码当字符串处理了。
+解决：正确做法是docs = retriever.invoke(query)，然后用doc.page_content获取文本内容，doc.metadata获取元数据。如果需要拼成字符串，用"\n".join([doc.page_content for doc in docs])。
+
+错误：Chroma向量库检索返回结果不相关
+原因：chunk_size设置不合理，或embedding模型选择不当，或知识库内容质量差。
+解决：1）调整chunk_size，中文建议200-400字符；2）增加chunk_overlap比例；3）检查知识库文本质量，去掉噪声内容；4）调整检索topK数量（k参数）；5）尝试更换embedding模型，中文建议用text-embedding-v3以上版本。
+
+错误：streamlit运行时报 StaleElementException 或页面不刷新
+原因：Streamlit的响应式机制，任何状态变化会重新运行整个脚本。
+解决：把不需要重新初始化的对象（如LangChain的Chain、向量库连接）放入st.session_state，避免每次交互都重新初始化。用if "key" not in st.session_state判断是否需要初始化。
+
+错误：RunnableWithMessageHistory报错session_id not found
+原因：调用时没有传入configurable中的session_id。
+解决：调用时必须传config参数，格式为config={"configurable":{"session_id":"用户唯一标识"}}。session_id可以是用户名、UUID等任何字符串，用于区分不同用户的对话历史。
+
+错误：pip安装LangChain相关包版本冲突
+原因：LangChain更新频繁，不同包之间有版本依赖关系。
+解决：建议固定版本号，参考项目的requirements.txt。出现冲突时用pip install 包名 --upgrade逐个升级，或新建虚拟环境重新安装。langchain、langchain-core、langchain-community三个包版本要匹配。

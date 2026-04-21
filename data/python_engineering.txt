@@ -1,0 +1,25 @@
+【Python与工程化基础面试题】
+
+Q: Python中的装饰器是什么？LangChain的@tool用到了这个概念
+A: 装饰器是一个接受函数作为参数并返回新函数的高阶函数，用@语法糖包裹目标函数。本质是在不修改原函数代码的情况下给函数添加额外功能。LangChain的@tool装饰器会将普通函数包装成Tool对象，自动提取函数名作为tool name，函数docstring作为tool description，函数参数类型注解作为args_schema。理解装饰器原理，有助于理解LangChain源码。
+
+Q: Python的异步编程（async/await）是什么？
+A: 异步编程允许程序在等待IO操作（如网络请求、文件读写）时不阻塞，继续处理其他任务。async def定义协程函数，await表示在此处暂停等待结果。对AI应用很重要，因为调用LLM API是网络IO，同步调用会阻塞整个程序。FastAPI原生支持async路由，LangChain的ainvoke()、astream()是对应的异步方法。实际项目中，如果并发处理多个用户请求，异步能显著提升吞吐量。
+
+Q: 什么是Pydantic？在AI项目中怎么用？
+A: Pydantic是Python的数据验证库，用类型注解定义数据模型，自动进行类型检查和数据转换。在AI项目中的用途：1）定义API请求/响应的数据结构（FastAPI强依赖）；2）LangChain的with_structured_output()让LLM输出符合Pydantic模型的结构化JSON；3）Tool的args_schema用Pydantic定义参数格式，LangChain自动生成JSON Schema给LLM参考。掌握Pydantic是做AI工程化的基本功。
+
+Q: YAML配置文件相比直接写在代码里有什么优势？
+A: 将配置与代码分离有三个好处：1）修改配置不需要改代码重新部署，例如换模型名称只改yaml即可；2）不同环境（开发/测试/生产）可以用不同的配置文件；3）敏感信息（API Key）放在配置文件或环境变量中，不会被提交到代码仓库。在AI项目中，模型名称、chunk_size、检索topK、提示词路径等都适合放YAML配置，方便调优时快速切换。
+
+Q: 日志（Logging）为什么重要？怎么设计？
+A: 日志是线上问题排查的唯一手段。设计原则：1）区分日志级别：DEBUG（调试信息）、INFO（正常流程）、WARNING（异常但不影响运行）、ERROR（需要处理的错误）；2）记录关键节点：文档入库成功/失败、检索到的内容、LLM调用的Prompt、API响应时间；3）同时输出到控制台和文件，文件按日期分割；4）不要记录用户敏感信息。面试时提到你的项目有完整的日志系统，体现工程化意识。
+
+Q: Git的基本工作流是什么？GitHub项目怎么规范？
+A: 基本工作流：git add（暂存）→ git commit（提交）→ git push（推送）。GitHub项目规范：1）README.md写清楚项目介绍、技术栈、安装运行步骤；2）.gitignore排除__pycache__、.env、chroma_db等不该提交的内容；3）requirements.txt记录依赖；4）commit message要有意义，如"feat: 添加RAG检索工具"而不是"update"；5）敏感信息（API Key）用环境变量，绝不提交到仓库。
+
+Q: 什么是环境变量？为什么API Key不能写在代码里？
+A: 环境变量是操作系统级别的键值对配置，程序运行时通过os.environ.get()读取。API Key写在代码里的风险：一旦代码上传到GitHub，Key就公开了，会被自动扫描工具发现并滥用，导致账单暴涨或账号被封。正确做法：本地开发用.env文件（配合python-dotenv库），.env加入.gitignore不提交；生产环境通过服务器的环境变量或密钥管理服务注入。
+
+Q: requirements.txt怎么生成和使用？
+A: 生成：pip freeze > requirements.txt（导出当前环境所有包）或手动维护只写项目直接依赖的包。使用：pip install -r requirements.txt（在新环境一键安装所有依赖）。建议用虚拟环境（venv或conda）隔离项目依赖，避免不同项目的包版本冲突。面试官看到你的GitHub项目有规范的requirements.txt，会认为你有基本的工程素养。

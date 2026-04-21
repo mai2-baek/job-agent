@@ -1,0 +1,17 @@
+collection_name: "job-agent"
+persist_directory: "chroma_db"
+md5_store: "chroma_db/md5.txt"
+
+# 文本分割参数（中文知识库适用）
+chunk_size: 300
+chunk_overlap: 30
+separators: ["\n\n", "\n", "。", "！", "？", ".", "!", "?", " ", ""]
+
+# 检索返回文档数量
+k: 3
+
+# 允许入库的文件类型
+allow_file_types: ["txt", "pdf"]
+
+# 知识库数据目录
+data_path: "data"

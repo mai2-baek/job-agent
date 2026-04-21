@@ -1,0 +1,30 @@
+【LangChain Agent与工具开发指南】
+
+Q: Agent和Chain有什么本质区别？
+A: Chain的执行路径是固定的，每次运行都按照预设顺序调用组件，适合流程确定的任务。Agent的执行路径是动态的，由LLM在运行时自主决定下一步做什么、调用哪个工具，适合任务复杂、步骤不确定的场景。简单比喻：Chain是固定菜单，Agent是根据食材临时决定做什么菜。什么时候用Agent：任务需要根据中间结果决定后续步骤、需要多个工具协作、用户需求多样难以预判流程。
+
+Q: 创建ReAct Agent的完整代码步骤是什么？
+A: 步骤：1）定义工具列表（用@tool装饰器或Tool类）；2）初始化LLM；3）创建prompt（推荐用hub.pull("hwchase17/react")拉取标准ReAct模板，或自定义）；4）用create_react_agent(llm, tools, prompt)创建agent；5）用AgentExecutor(agent=agent, tools=tools, verbose=True)包装，verbose=True可以看到推理过程；6）调用executor.invoke({"input":"用户问题"})执行。关键：工具的description写得越清晰，Agent调用决策越准确。
+
+Q: @tool装饰器怎么写才能让Agent正确调用？
+A: @tool装饰器的关键是docstring，LLM依赖它判断何时调用该工具。好的docstring要说清楚：工具做什么、什么时候应该用它、输入参数的含义和格式。示例：
+@tool
+def search_knowledge_base(query: str) -> str:
+    """在LangChain学习知识库中检索相关内容。当用户询问LangChain的概念、用法、报错解决方案时使用此工具。输入用户的问题或关键词。"""
+    return retriever.invoke(query)
+参数类型注解也很重要，LangChain会自动生成JSON Schema告诉LLM参数格式。
+
+Q: AgentExecutor的常用参数有哪些？
+A: 常用参数：verbose=True（打印推理过程，调试必开）；max_iterations（最大循环次数，防止无限循环，默认15）；handle_parsing_errors=True（LLM输出格式错误时自动重试，生产环境建议开）；return_intermediate_steps=True（返回中间步骤，可以看到每次工具调用的输入输出）；early_stopping_method（达到max_iterations时的处理方式，"generate"让LLM生成最终答案）。
+
+Q: 如何给Agent加入对话记忆？
+A: 用RunnableWithMessageHistory包装AgentExecutor，配置history_messages_key。注意：AgentExecutor的input_variables需要包含chat_history，ReAct的prompt模板也要有对应的MessagesPlaceholder。完整流程：定义get_session_history函数返回ChatMessageHistory对象 → RunnableWithMessageHistory(agent_executor, get_session_history, input_messages_key="input", history_messages_key="chat_history") → 调用时传入config={"configurable":{"session_id":"xxx"}}。
+
+Q: Agent调试时有哪些技巧？
+A: 1）verbose=True是最基本的，能看到Thought/Action/Observation的完整过程；2）单独测试每个工具，确认工具本身返回正确再接入Agent；3）如果Agent总是调用错误的工具，检查工具description是否清晰，是否有歧义；4）如果Agent陷入循环，检查工具的返回值是否足够清晰，让LLM知道任务已完成；5）用LangSmith（LangChain官方追踪平台）可以看到完整的调用链路和token消耗，是高级调试利器。
+
+Q: 工具返回值怎么设计比较好？
+A: 工具返回值是字符串，LLM会读取并决定下一步。设计原则：1）返回值要包含足够信息让LLM判断任务是否完成；2）如果检索不到内容，明确返回"未找到相关内容"而不是空字符串，空字符串会让Agent困惑；3）结构化一点更好，例如"检索结果：XXX | 来源：XXX"比纯文本更清晰；4）控制长度，太长的返回值会占用大量context window，影响后续推理质量。
+
+Q: create_react_agent和initialize_agent有什么区别？
+A: initialize_agent是旧版API，现在已不推荐使用但仍可用。create_react_agent是新版API，需要显式传入prompt，更灵活可控。新版的完整写法是create_react_agent + AgentExecutor两步，旧版initialize_agent一步完成但可定制性差。学习时建议直接学新版API，旧版代码看懂即可，不要在新项目中使用。LangChain更新很快，官方文档的How-to guides是最权威的参考。
